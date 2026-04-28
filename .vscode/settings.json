@@ -1,0 +1,7 @@
+{
+  "sqlfluff.dialect": "postgres",
+  "sqlfluff.executablePath": "${workspaceFolder}/.venv/bin/sqlfluff",
+  "sqlfluff.linter.run": "onType",
+  "sqlfluff.linter.diagnosticSeverity": "error",
+  "sqlfluff.format.enabled": true,
+}
