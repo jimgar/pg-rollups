@@ -10,26 +10,27 @@ paginate: true
 
 ### ⚡️⚡️⚡️ Jim Gardner ⚡️⚡️⚡️
 
-MLOps / Data Science Engineer
+**MLOps / Data Science Engineer**
+
 🤖👾🤖👾🤖👾🤖👾🤖👾🤖👾🤖
 
-**Smart Data Foundry**
+[website](https://jimgar.github.io/) | [mastodon](https://hachyderm.io/@jimgar) | [github](https://github.com/jimgar)
 
 ---
 
 # Motivation
 
-- Relatively obscure
+- `ROLLUP` and `CUBE` relatively obscure clauses
 - Recent discovery for me (after 5 years using Postgres)
 - Have an actual use case to share!
 
-They can be complex, but straighforward cases aren't.
+They can be complex, but straightforward cases aren't.
 
 ---
 
 # Work situation
 
-Weekly time series. Banking transaction data. Derived features.
+Weekly time series banking transaction data.
 
 ![w:1150](images/features.png)
 
@@ -37,8 +38,7 @@ Weekly time series. Banking transaction data. Derived features.
 
 # Work situation
 
-- MSOA: Middle Super Output Area
-- LSOA: Lower Super Output Area
+The specifics here are hypothetical, but
 
 We have questions like...
 
@@ -50,7 +50,7 @@ We have questions like...
 
 ---
 
-# BUT!
+# AND!
 
 We ALSO want to know for each week
 
@@ -60,7 +60,9 @@ We ALSO want to know for each week
 
 ---
 
-# Why `GROUP BY` isn't enough
+# `GROUP BY`
+
+Great at what it does
 
 ```sql
 SELECT
@@ -78,21 +80,65 @@ ORDER BY week_ending, age_band, msoa, lsoa;
 
 ---
 
-Hierarchical, and no totals
+Beautiful ordered hierarchy.
 
 ![w:1100](images/groupby.png)
 
 ---
 
-Hierarchical, and no totals
+But no "grand totals"
 
 ![w:1100](images/groupby_2.png)
 
 ---
 
+# To get the grand totals
+
+Requires a second pass where you do more `GROUP BY`s on the grouped results.
+
+I know many people will have done or seen this before.
+
+---
+
+## How we did it (using R w/ Arrow)
+
+```r
+make_all = function(df, metric, geog_level){
+  all = {{df}} %>% 
+    group_by(week_ending, .data[[geog_level]]) %>% 
+    summarise({{metric}} := sum({{metric}})) %>% 
+    mutate(age_band = "all", income_band = "all")
+  
+  age = {{df}} %>% 
+    group_by(week_ending, .data[[geog_level]], age_band) %>% 
+    summarise({{metric}} := sum({{metric}})) %>% 
+    mutate(income_band = "all")
+  
+  inc = {{df}} %>% 
+    group_by(week_ending, .data[[geog_level]], income_band) %>% 
+    summarise({{metric}} := sum({{metric}})) %>% 
+    mutate(age_band = "all")
+  
+  all %>% 
+    bind_rows(age) %>% 
+    bind_rows(inc) %>% 
+    bind_rows(df)
+}
+```
+
+---
+
+# Another limitation
+
+`GROUP BY` followed by another `GROUP BY` is perfectly fine for summing counts into bigger buckets.
+
+But what if you want the median? Or the IQR? Those need to be computed on **all of the data points** that make up the bigger bucket. You should avoid taking e.g. the median of a median.
+
+---
+
 # How about that `ROLLUP`?
 
-Only difference is adding `ROLLUP` after `GROUP BY`:
+Same query, just add `ROLLUP` after `GROUP BY`:
 
 ```sql
 SELECT
@@ -112,6 +158,8 @@ ORDER BY week_ending, age_band, msoa, lsoa;
 
 Still hierarchical, but now with values "rolled up" for groups!
 
+Also means you can calculate more complex values, like the median, during the grouping operation 🧑‍🍳👌
+
 Works in this order:
 
 ```text
@@ -128,11 +176,14 @@ None
 
 ---
 
-Think of the `NULL`s as *Total*
+## Rows with `NULL` 
 
 ![](images/rollup_2.png)
 
-For this week, this age group, and this MSOA, **the total is 11**
+```text
+week_ending    age_band    msoa    lsoa
+week_ending    age_band    msoa
+```
 
 ---
 
@@ -158,7 +209,16 @@ Until you get to the end
 
 ---
 
-# What `CUBE` adds
+# Still missing something...
+
+That's great! IF
+
+- You need that specific hierarchical grouping structure
+- Otherwise...
+
+---
+
+# `CUBE`
 
 **Non-hierarchical**. The "power set", i.e. all possible combinations.
 
@@ -177,7 +237,6 @@ None
 
 ---
 
-
 ```sql
 SELECT
     week_ending,
@@ -193,3 +252,47 @@ ORDER BY week_ending, age_band, msoa;
 
 ---
 
+![](images/cube.png)
+
+```text
+week_ending    age_band    msoa
+week_ending    age_band
+```
+
+---
+
+![](images/cube_2.png)
+
+```text
+week_ending    age_band    msoa
+week_ending    age_band
+week_ending                msoa       <- and this set
+```
+
+---
+
+![](images/cube_3.png)
+
+```text
+week_ending    age_band
+week_ending                msoa
+week_ending
+               age_band    msoa     <- and this set
+               age_band             <- and this set
+```
+
+---
+
+# In conclusion
+
+- `GROUP BY` is great for straightforward hierarchical subgroups
+- If you want grand totals along the way, use `ROLLUP`
+- If you want every combination of the grouping sets, `CUBE` is your friend!
+
+---
+
+# That's me
+
+- Thanks to my teammate Harry Peaker for feedback
+- Here's the docs (they're good!): https://www.postgresql.org/docs/current/queries-table-expressions.html
+- See also `GROUPING SETS`; like `CUBE` but you specify the exact combinations
