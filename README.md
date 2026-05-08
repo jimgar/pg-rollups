@@ -1,8 +1,21 @@
-# pg-rollups demo setup
+# Postgres ROLLUP and CUBE lightning talk
 
-This repository sets up a local PostgreSQL container, generates demo CSV data, creates the `partner` schema, and loads the CSV into `partner.clean`.
+This repo contains slides and demo data for a 10-minute lightning talk that I gave at the May 7th 2026 Edinburgh PostgreSQL meetup.
 
-Database files are persisted in `pgdata`.
+The talk covers what `ROLLUP` and `CUBE` are, and when to use them.
+
+## Slides
+
+The slides (`presentation.md`) are written using `marp`. I used the VS Code `marp` extension to render the slides:
+
+- `presentation.pdf` is ready to rock
+- `presentation.html` relies on the presence of the `images/` directory, but other than that is ALSO ready to rock
+
+# Demo data setup
+
+The instructions below will set up a local PostgreSQL container, generate demo CSV data, create a `partner` schema, and load the CSV into `partner.clean`.
+
+Database files are persisted in a local `pgdata/` directory.
 
 ## Prerequisites
 
@@ -10,7 +23,7 @@ Database files are persisted in `pgdata`.
 - Local `psql` installed on the host
 - A Python virtual environment at `.venv` with the packages from `requirements.txt` installed
 
-## Setup
+## One-time setup
 
 Generate the data:
 
